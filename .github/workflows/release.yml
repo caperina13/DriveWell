@@ -44,4 +44,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
-        run: gh release create "${{ inputs.version }}" '.\DriveWell-win-x64.zip' '.\DriveWell-win-x86.zip' --title "DriveWell ${{ inputs.version }}" --notes "DriveWell 2.0 adds persistent full drive and battery details, in-app minimize/maximize/close controls, a resizable window, a visible app icon and preview, and automatic in-app update checks, downloads, SHA-256 verification, and installation. Includes self-contained Windows 10/11 x86 and x64 packages, with matching smartctl utilities. Linux, macOS, Windows 7, and other older Windows versions are not supported by this WPF/.NET 8 release."
+        run: gh release create "${{ inputs.version }}" '.\DriveWell-win-x64.zip' '.\DriveWell-win-x86.zip' --title "DriveWell ${{ inputs.version }}" --notes "DriveWell 2.0 adds persistent full drive and battery details, in-app minimize/maximize/close controls, a resizable window, a visible app icon and preview, and automatic in-app update checks, downloads, SHA-256 verification, and installation. Includes self-contained Windows 10/11 x86 and x64 packages, with matching smartctl utilities."

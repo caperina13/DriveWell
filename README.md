@@ -14,7 +14,7 @@
 - **Device details:** model, serial, capacity, connection, health source, SMART status, temperature, power-on time, battery capacities, charge, cycles, and report path stay visible in the app.
 - **Window controls:** in-app minimize, maximize/restore, and close controls in a resizable window.
 - **Automatic updates:** checks the latest GitHub release on startup, downloads the matching Windows architecture, verifies GitHub's SHA-256 asset digest, and installs/restarts in-app.
-- **Windows support:** Windows 10 and 11 on 32-bit (x86) and 64-bit (x64) Windows. Linux, macOS, and older Windows (including Windows 7) are not supported by this WPF/.NET 8 build.
+- **Windows support:** Windows 10 and 11 on 32-bit (x86) and 64-bit (x64) Windows.
 
 ## What powers it
 
