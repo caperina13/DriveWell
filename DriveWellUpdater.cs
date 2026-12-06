@@ -45,9 +45,6 @@ public static class DriveWellUpdater
 
         var versionText = release.TagName?.Trim().TrimStart('v', 'V');
         if (!Version.TryParse(versionText, out var latestVersion)) return null;
-        var currentVersion = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(2, 0);
-        if (latestVersion <= currentVersion) return null;
-
         var architecture = RuntimeInformation.ProcessArchitecture == Architecture.X86 ? "x86" : "x64";
         var packageName = $"DriveWell-win-{architecture}.zip";
         var asset = release.Assets?.FirstOrDefault(candidate => candidate.Name == packageName);
@@ -59,15 +56,38 @@ public static class DriveWellUpdater
         const string shaPrefix = "sha256:";
         if (digest is null || !digest.StartsWith(shaPrefix, StringComparison.OrdinalIgnoreCase) || digest.Length != shaPrefix.Length + 64)
             throw new InvalidDataException("GitHub did not provide a valid SHA-256 digest for the update package.");
+        var packageHash = digest[shaPrefix.Length..];
+
+        var currentVersion = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(2, 0);
+        if (latestVersion < currentVersion) return null;
+        if (latestVersion == currentVersion && IsReleaseAlreadyInstalled(release.TagName!, packageHash)) return null;
 
         return new DriveWellRelease
         {
             Version = latestVersion,
             VersionText = release.TagName!,
             PackageUri = packageUri,
-            Sha256 = digest[shaPrefix.Length..]
+            Sha256 = packageHash
         };
     }
+
+    private static bool IsReleaseAlreadyInstalled(string version, string sha256)
+    {
+        try
+        {
+            var markerPath = GetInstalledReleaseMarkerPath();
+            if (!File.Exists(markerPath)) return false;
+            var marker = JsonSerializer.Deserialize<InstalledRelease>(File.ReadAllText(markerPath));
+            return marker is not null
+                && string.Equals(marker.Version, version, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(marker.Sha256, sha256, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (IOException) { return false; }
+        catch (JsonException) { return false; }
+    }
+
+    private static string GetInstalledReleaseMarkerPath() => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DriveWell", "installed-release.json");
 
     public static async Task DownloadVerifyAndLaunchInstallerAsync(DriveWellRelease release, IProgress<UpdateDownloadProgress> progress)
     {
@@ -119,7 +139,9 @@ public static class DriveWellUpdater
                      {
                          "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", installerScript,
                          "-ProcessId", Environment.ProcessId.ToString(), "-InstallDirectory", installDirectory,
-                         "-PackagePath", packagePath, "-StageDirectory", stageDirectory
+                         "-PackagePath", packagePath, "-StageDirectory", stageDirectory,
+                         "-InstalledReleaseMarker", GetInstalledReleaseMarkerPath(),
+                         "-ReleaseVersion", release.VersionText, "-ReleaseSha256", release.Sha256
                      }) start.ArgumentList.Add(argument);
 
             if (Process.Start(start) is null) throw new InvalidOperationException("The update installer could not be started.");
@@ -132,9 +154,10 @@ public static class DriveWellUpdater
     }
 
     private const string InstallerScript = """
-        param([int]$ProcessId, [string]$InstallDirectory, [string]$PackagePath, [string]$StageDirectory)
+        param([int]$ProcessId, [string]$InstallDirectory, [string]$PackagePath, [string]$StageDirectory,
+              [string]$InstalledReleaseMarker, [string]$ReleaseVersion, [string]$ReleaseSha256)
         $ErrorActionPreference = 'Stop'
-        Wait-Process -Id $ProcessId
+        while (Get-Process -Id $ProcessId -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 500 }
         $payload = Join-Path $StageDirectory 'payload'
         Expand-Archive -LiteralPath $PackagePath -DestinationPath $payload -Force
         Get-ChildItem -LiteralPath $payload -Force | ForEach-Object {
@@ -142,6 +165,9 @@ public static class DriveWellUpdater
         }
         $app = Join-Path $InstallDirectory 'DriveWell.exe'
         if (-not (Test-Path -LiteralPath $app)) { throw 'DriveWell.exe was not found after update.' }
+        $markerDirectory = Split-Path -Parent $InstalledReleaseMarker
+        New-Item -ItemType Directory -Path $markerDirectory -Force | Out-Null
+        @{ Version = $ReleaseVersion; Sha256 = $ReleaseSha256 } | ConvertTo-Json -Compress | Set-Content -LiteralPath $InstalledReleaseMarker -Encoding UTF8
         Start-Process -FilePath $app -WorkingDirectory $InstallDirectory
         Start-Sleep -Seconds 3
         Remove-Item -LiteralPath $StageDirectory -Recurse -Force -ErrorAction SilentlyContinue
@@ -151,6 +177,12 @@ public static class DriveWellUpdater
     {
         [JsonPropertyName("tag_name")] public string? TagName { get; set; }
         [JsonPropertyName("assets")] public List<GitHubAsset>? Assets { get; set; }
+    }
+
+    private sealed class InstalledRelease
+    {
+        [JsonPropertyName("Version")] public string? Version { get; set; }
+        [JsonPropertyName("Sha256")] public string? Sha256 { get; set; }
     }
 
     private sealed class GitHubAsset
