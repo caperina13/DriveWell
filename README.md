@@ -18,7 +18,7 @@ dotnet publish .\DriveWell.csproj -c Release -r win-x64 --self-contained true
 
 The app is in `bin\Release\net8.0-windows\win-x64\publish\DriveWell.exe` after publishing.
 
-The self-contained x64 build created for this delivery is packaged as `../DriveWell-win-x64.zip`. Extract the ZIP, then run `DriveWell.exe` from the extracted folder; keep the accompanying files and `Hardware` folder together with it.
+The GitHub release workflow attaches `DriveWell-win-x64.zip` to each manually published release. Extract the ZIP, then run `DriveWell.exe` from the extracted folder; keep the accompanying files and `Hardware` folder together with it.
 
 ## What it reads
 
