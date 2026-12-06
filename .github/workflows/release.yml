@@ -1,0 +1,38 @@
+name: Build and publish DriveWell release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version, for example v1.0.1
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish self-contained Windows app
+        shell: pwsh
+        run: dotnet publish .\DriveWell.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false
+
+      - name: Package release
+        shell: pwsh
+        run: Compress-Archive -Path '.\bin\Release\net8.0-windows\win-x64\publish\*' -DestinationPath '.\DriveWell-win-x64.zip' -CompressionLevel Optimal
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: gh release create "${{ inputs.version }}" '.\DriveWell-win-x64.zip' --title "DriveWell ${{ inputs.version }}" --notes "Windows x64 self-contained release."
