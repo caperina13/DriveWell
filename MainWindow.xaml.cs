@@ -18,6 +18,8 @@ public partial class MainWindow : Window
     private string? _batteryReportPath;
     private readonly DispatcherTimer _liveTimer = new() { Interval = TimeSpan.FromSeconds(60) };
     private bool _isScanning;
+    private bool _isCheckingForUpdates;
+    private bool _isInstallingUpdate;
 
     public MainWindow()
     {
@@ -30,13 +32,20 @@ public partial class MainWindow : Window
     {
         StartPulse(StoragePulse);
         StartPulse(BatteryPulse);
-        _ = CheckForUpdatesAsync();
+        _ = CheckForUpdatesAsync(askToInstall: true, showUpToDateMessage: false);
         await ScanAsync();
         _liveTimer.Start();
     }
 
-    private async Task CheckForUpdatesAsync()
+    private async void CheckForUpdatesButton_Click(object sender, RoutedEventArgs e)
+        => await CheckForUpdatesAsync(askToInstall: true, showUpToDateMessage: true);
+
+    private async Task CheckForUpdatesAsync(bool askToInstall, bool showUpToDateMessage)
     {
+        if (_isCheckingForUpdates || _isInstallingUpdate) return;
+        _isCheckingForUpdates = true;
+        UpdateButton.IsEnabled = false;
+        UpdateButton.Content = "Checking…";
         UpdateStatusLabel.Text = "Checking for updates…";
         try
         {
@@ -45,9 +54,21 @@ public partial class MainWindow : Window
             {
                 UpdateProgressBar.Visibility = Visibility.Collapsed;
                 UpdateStatusLabel.Text = $"Up to date · v{System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(2)}";
+                if (showUpToDateMessage)
+                    MessageBox.Show(this, "You already have the latest DriveWell version.", "No update available", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
+            UpdateStatusLabel.Text = $"Update available · {release.VersionText}";
+            var answer = askToInstall
+                ? MessageBox.Show(this,
+                    $"DriveWell {release.VersionText} is available. Download and install it now? The app will close and reopen when the update is complete.",
+                    "DriveWell update available", MessageBoxButton.YesNo, MessageBoxImage.Information)
+                : MessageBoxResult.No;
+            if (answer != MessageBoxResult.Yes) return;
+
+            _isInstallingUpdate = true;
+            UpdateButton.Content = "Downloading…";
             UpdateProgressBar.Visibility = Visibility.Visible;
             UpdateProgressBar.IsIndeterminate = true;
             UpdateStatusLabel.Text = $"Downloading DriveWell {release.VersionText}…";
@@ -76,8 +97,18 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             UpdateProgressBar.Visibility = Visibility.Collapsed;
-            UpdateStatusLabel.Text = "Update check unavailable · will retry next launch";
+            UpdateStatusLabel.Text = "Update failed · try again";
             Debug.WriteLine($"DriveWell update check failed: {ex}");
+            MessageBox.Show(this, $"DriveWell could not complete the update. Your current installation was left in place.\n\n{ex.Message}", "Update failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _isCheckingForUpdates = false;
+            if (!_isInstallingUpdate)
+            {
+                UpdateButton.IsEnabled = true;
+                UpdateButton.Content = "Check for updates";
+            }
         }
     }
 

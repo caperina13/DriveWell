@@ -13,7 +13,7 @@
 - **Live monitoring:** separate SSD, HDD, and battery views with animated indicators and automatic refresh while a health page is open.
 - **Device details:** model, serial, capacity, connection, health source, SMART status, temperature, power-on time, battery capacities, charge, cycles, and report path stay visible in the app.
 - **Window controls:** in-app minimize, maximize/restore, and close controls in a resizable window.
-- **Automatic updates:** checks the latest GitHub release on startup, downloads the matching Windows architecture, verifies GitHub's SHA-256 asset digest, and installs/restarts in-app.
+- **App updates:** checks the latest GitHub release on startup or on demand, asks before downloading, verifies GitHub's SHA-256 asset digest, then installs and restarts the app.
 - **Windows support:** Windows 10 and 11 on 32-bit (x86) and 64-bit (x64) Windows.
 
 ## What powers it

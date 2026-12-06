@@ -44,4 +44,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
-        run: gh release create "${{ inputs.version }}" '.\DriveWell-win-x64.zip' '.\DriveWell-win-x86.zip' --title "DriveWell ${{ inputs.version }}" --notes "DriveWell 3.0 separates battery health into its own tab, removes battery metrics from the overview and storage tabs, and adds high-contrast, visible minimize, maximize/restore, and close buttons. Includes self-contained Windows 10/11 x86 and x64 packages with matching smartctl utilities."
+        run: |
+          $tag = "${{ inputs.version }}"
+          $title = "DriveWell $tag"
+          $notes = "DriveWell 3.0 separates battery health into its own tab, removes battery metrics from the overview and storage tabs, adds high-contrast in-app window controls, and adds an update button with a confirmation prompt before downloading and installing. Includes self-contained Windows 10/11 x86 and x64 packages with matching smartctl utilities."
+          if (gh release view $tag 2>$null) {
+            gh release edit $tag --title $title --notes $notes
+            gh release upload $tag '.\DriveWell-win-x64.zip' '.\DriveWell-win-x86.zip' --clobber
+          } else {
+            gh release create $tag '.\DriveWell-win-x64.zip' '.\DriveWell-win-x86.zip' --title $title --notes $notes
+          }
