@@ -7,9 +7,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>DriveWell</AssemblyName>
     <RootNamespace>DriveWell</RootNamespace>
-    <Version>2.0.0</Version>
-    <AssemblyVersion>2.0.0.0</AssemblyVersion>
-    <FileVersion>2.0.0.0</FileVersion>
+    <Version>3.0.0</Version>
+    <AssemblyVersion>3.0.0.0</AssemblyVersion>
+    <FileVersion>3.0.0.0</FileVersion>
+    <DriveWellLocalInstallDirectory Condition="'$(DriveWellLocalInstallDirectory)' == ''">$(LOCALAPPDATA)\Programs\DriveWell-Updated</DriveWellLocalInstallDirectory>
+    <DriveWellAutoInstall Condition="'$(DriveWellAutoInstall)' == ''">true</DriveWellAutoInstall>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>drivewell.ico</ApplicationIcon>
   </PropertyGroup>
@@ -23,4 +25,14 @@
     <Content Include="Tools\smartmontools\drivedb.h" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="ThirdParty\smartmontools-7.5\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target Name="DeployDriveWellToLocalPc" AfterTargets="Publish"
+          Condition="'$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' == 'win-x64' and '$(DriveWellAutoInstall)' == 'true' and '$(GITHUB_ACTIONS)' != 'true'">
+    <Message Importance="high" Text="Installing DriveWell locally to $(DriveWellLocalInstallDirectory) (GitHub publishing is not performed)." />
+    <ItemGroup>
+      <DriveWellLocalDeployFile Include="$(PublishDir)**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(DriveWellLocalDeployFile)"
+          DestinationFiles="@(DriveWellLocalDeployFile->'$(DriveWellLocalInstallDirectory)\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
 </Project>

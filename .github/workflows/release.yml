@@ -7,7 +7,7 @@ on:
         description: Release version
         required: true
         type: string
-        default: v2.0
+        default: v3.0
 
 permissions:
   contents: write
@@ -44,4 +44,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
-        run: gh release create "${{ inputs.version }}" '.\DriveWell-win-x64.zip' '.\DriveWell-win-x86.zip' --title "DriveWell ${{ inputs.version }}" --notes "DriveWell 2.0 adds persistent full drive and battery details, in-app minimize/maximize/close controls, a resizable window, a visible app icon and preview, and automatic in-app update checks, downloads, SHA-256 verification, and installation. Includes self-contained Windows 10/11 x86 and x64 packages, with matching smartctl utilities."
+        run: gh release create "${{ inputs.version }}" '.\DriveWell-win-x64.zip' '.\DriveWell-win-x86.zip' --title "DriveWell ${{ inputs.version }}" --notes "DriveWell 3.0 separates battery health into its own tab, removes battery metrics from the overview and storage tabs, and adds high-contrast, visible minimize, maximize/restore, and close buttons. Includes self-contained Windows 10/11 x86 and x64 packages with matching smartctl utilities."

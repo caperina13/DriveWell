@@ -84,11 +84,13 @@ public partial class MainWindow : Window
     private void MinimizeWindow_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     private void ToggleMaximize_Click(object sender, RoutedEventArgs e) => ToggleMaximize();
     private void CloseWindow_Click(object sender, RoutedEventArgs e) => Close();
-    private void ToggleMaximize()
+    private void ToggleMaximize() => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    private void Window_StateChanged(object? sender, EventArgs e)
     {
-        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-        MaximizeButton.Content = WindowState == WindowState.Maximized ? "❐" : "□";
-        MaximizeButton.ToolTip = WindowState == WindowState.Maximized ? "Restore" : "Maximize";
+        var isMaximized = WindowState == WindowState.Maximized;
+        MaximizeGlyph.Visibility = isMaximized ? Visibility.Collapsed : Visibility.Visible;
+        RestoreGlyph.Visibility = isMaximized ? Visibility.Visible : Visibility.Collapsed;
+        MaximizeButton.ToolTip = isMaximized ? "Restore" : "Maximize";
     }
     private async void ScanButton_Click(object sender, RoutedEventArgs e) => await ScanAsync();
     private async void LiveTimer_Tick(object? sender, EventArgs e)
@@ -106,7 +108,9 @@ public partial class MainWindow : Window
         StorageTitleLabel.Text = page is "SSD" or "HDD" ? $"{page} health" : "Storage health";
         OverviewSection.Visibility = page == "Overview" ? Visibility.Visible : Visibility.Collapsed;
         StorageSection.Visibility = page == "Battery" ? Visibility.Collapsed : Visibility.Visible;
-        BatterySection.Visibility = page is "Battery" or "Overview" ? Visibility.Visible : Visibility.Collapsed;
+        BatterySection.Visibility = page == "Battery" ? Visibility.Visible : Visibility.Collapsed;
+        StorageInfoNote.Visibility = page == "Battery" ? Visibility.Collapsed : Visibility.Visible;
+        BatteryInfoNote.Visibility = page == "Battery" ? Visibility.Visible : Visibility.Collapsed;
         var filtered = page switch
         {
             "SSD" => _allDrives.Where(d => d.Data.MediaType?.Contains("SSD", StringComparison.OrdinalIgnoreCase) == true || d.Data.MediaType?.Contains("NVMe", StringComparison.OrdinalIgnoreCase) == true),
@@ -254,8 +258,6 @@ public partial class MainWindow : Window
         {
             _batteryReportPath = null;
             BatteryReportButton.IsEnabled = false;
-            BatterySummaryLabel.Text = "Not found";
-            BatterySummaryHint.Text = "No battery telemetry reported";
             BatteryNameLabel.Text = "No battery reported by Windows";
             BatteryStateLabel.Text = "Battery data is commonly unavailable on desktops.";
             BatteryHealthLabel.Text = "Unavailable";
@@ -273,14 +275,10 @@ public partial class MainWindow : Window
         if (battery.HealthPercent is >= 0)
         {
             BatteryHealthLabel.Text = $"{battery.HealthPercent:0.0}% of design";
-            BatterySummaryLabel.Text = $"{battery.HealthPercent:0.0}%";
-            BatterySummaryHint.Text = "Estimated full-charge capacity";
         }
         else
         {
             BatteryHealthLabel.Text = "Capacity unavailable";
-            BatterySummaryLabel.Text = "Detected";
-            BatterySummaryHint.Text = "Health capacity not exposed";
         }
         BatteryCapacityLabel.Text = battery.FullCapacityWh is not null && battery.DesignCapacityWh is not null
             ? $"{battery.FullCapacityWh:0.0} / {battery.DesignCapacityWh:0.0} Wh"
