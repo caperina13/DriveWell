@@ -59,7 +59,11 @@ foreach ($disk in @(Get-CimInstance -ClassName Win32_DiskDrive -ErrorAction Sile
 }
 
 # smartmontools provides device-native ATA/SATA, SCSI and NVMe SMART data.
-$smartctl = Join-Path $PSScriptRoot '..\Tools\smartmontools\smartctl.exe'
+$smartctl = if ([Environment]::Is64BitProcess) {
+    Join-Path $PSScriptRoot '..\Tools\smartmontools\smartctl.exe'
+} else {
+    Join-Path $PSScriptRoot '..\Tools\smartmontools\x86\smartctl.exe'
+}
 $driveDb = Join-Path $PSScriptRoot '..\Tools\smartmontools\drivedb.h'
 if (Test-Path -LiteralPath $smartctl) {
     $scanText = (& $smartctl --scan-open -j 2>$null | Out-String)

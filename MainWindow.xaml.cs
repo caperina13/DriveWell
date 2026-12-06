@@ -30,8 +30,65 @@ public partial class MainWindow : Window
     {
         StartPulse(StoragePulse);
         StartPulse(BatteryPulse);
+        _ = CheckForUpdatesAsync();
         await ScanAsync();
         _liveTimer.Start();
+    }
+
+    private async Task CheckForUpdatesAsync()
+    {
+        UpdateStatusLabel.Text = "Checking for updates…";
+        try
+        {
+            var release = await DriveWellUpdater.GetNewerReleaseAsync();
+            if (release is null)
+            {
+                UpdateProgressBar.Visibility = Visibility.Collapsed;
+                UpdateStatusLabel.Text = $"Up to date · v{System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(2)}";
+                return;
+            }
+
+            UpdateProgressBar.Visibility = Visibility.Visible;
+            UpdateProgressBar.IsIndeterminate = true;
+            UpdateStatusLabel.Text = $"Downloading DriveWell {release.VersionText}…";
+            var progress = new Progress<UpdateDownloadProgress>(state =>
+            {
+                if (state.Stage != "Downloading")
+                {
+                    UpdateStatusLabel.Text = $"{state.Stage}…";
+                    UpdateProgressBar.IsIndeterminate = true;
+                    return;
+                }
+                if (state.TotalBytes is > 0)
+                {
+                    UpdateProgressBar.IsIndeterminate = false;
+                    UpdateProgressBar.Value = Math.Clamp(state.DownloadedBytes * 100d / state.TotalBytes.Value, 0, 100);
+                    UpdateStatusLabel.Text = $"Downloading update · {UpdateProgressBar.Value:0}%";
+                }
+                else UpdateStatusLabel.Text = "Downloading update…";
+            });
+
+            UpdateStatusLabel.Text = "Downloading update…";
+            await DriveWellUpdater.DownloadVerifyAndLaunchInstallerAsync(release, progress);
+            UpdateStatusLabel.Text = "Installing update · restarting…";
+            Application.Current.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            UpdateProgressBar.Visibility = Visibility.Collapsed;
+            UpdateStatusLabel.Text = "Update check unavailable · will retry next launch";
+            Debug.WriteLine($"DriveWell update check failed: {ex}");
+        }
+    }
+
+    private void MinimizeWindow_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void ToggleMaximize_Click(object sender, RoutedEventArgs e) => ToggleMaximize();
+    private void CloseWindow_Click(object sender, RoutedEventArgs e) => Close();
+    private void ToggleMaximize()
+    {
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        MaximizeButton.Content = WindowState == WindowState.Maximized ? "❐" : "□";
+        MaximizeButton.ToolTip = WindowState == WindowState.Maximized ? "Restore" : "Maximize";
     }
     private async void ScanButton_Click(object sender, RoutedEventArgs e) => await ScanAsync();
     private async void LiveTimer_Tick(object? sender, EventArgs e)
@@ -77,13 +134,6 @@ public partial class MainWindow : Window
     {
         var answer = MessageBox.Show(this, "Storage drivers are normally supplied by Windows Update or your PC manufacturer. USB readers may not expose SMART even with a driver. Open Windows Update optional drivers?", "Driver help", MessageBoxButton.YesNo, MessageBoxImage.Information);
         if (answer == MessageBoxResult.Yes) Process.Start(new ProcessStartInfo("ms-settings:windowsupdate-optionalupdates") { UseShellExecute = true });
-    }
-    private void DriveDetails_Click(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.DataContext is not DriveRow row) return;
-        var d = row.Data;
-        var info = $"Name: {d.Name}\nModel: {d.Model ?? "Unavailable"}\nSerial: {d.SerialNumber ?? "Unavailable"}\nType: {d.MediaType ?? "Unknown"}\nBus: {d.BusType ?? "Unknown"}\nCapacity: {d.SizeText ?? "Unavailable"}\nHealth: {row.Health} ({d.HealthPercentSource ?? "no life percentage reported"})\nSMART: {(d.SmartHealthPassed.HasValue ? (d.SmartHealthPassed.Value ? "Passed" : "Warning") : "Unavailable")}\nTemperature: {row.TemperatureText}\nPower-on time: {row.PowerOnText}";
-        MessageBox.Show(this, info, "Full device details", MessageBoxButton.OK, MessageBoxImage.Information);
     }
     private void OpenBatteryReport_Click(object sender, RoutedEventArgs e)
     {
@@ -134,6 +184,7 @@ public partial class MainWindow : Window
             AttentionLabel.Text = limited.ToString();
             StorageMetaLabel.Text = _allDrives.Count == 0 ? "No devices returned" : $"{_allDrives.Count} device{(_allDrives.Count == 1 ? "" : "s")} found";
             UpdateBattery(payload.Battery);
+            if (_page == "Overview") ShowPage("Overview", OverviewNavButton, refreshing: true);
             if (_page != "Overview") ShowPage(_page, _page == "SSD" ? SsdNavButton : _page == "HDD" ? HddNavButton : BatteryNavButton, refreshing: true);
             var refreshed = DateTime.Now.ToString("h:mm:ss tt");
             if (_page is "SSD" or "HDD") StorageMetaLabel.Text = $"{_page} · Live · Updated {refreshed}";
@@ -211,6 +262,7 @@ public partial class MainWindow : Window
             BatteryCapacityLabel.Text = "Unavailable";
             BatteryChargeLabel.Text = "Unavailable";
             BatteryCyclesLabel.Text = "Unavailable";
+            BatteryReportPathLabel.Text = "Battery report: unavailable";
             return;
         }
 
@@ -235,6 +287,9 @@ public partial class MainWindow : Window
             : "Unavailable";
         BatteryChargeLabel.Text = battery.ChargePercent is >= 0 and <= 100 ? $"{battery.ChargePercent:0}%" : "Unavailable";
         BatteryCyclesLabel.Text = battery.CycleCount is >= 0 ? battery.CycleCount.Value.ToString("N0") : "Unavailable";
+        BatteryReportPathLabel.Text = string.IsNullOrWhiteSpace(battery.ReportPath)
+            ? "Windows battery report: unavailable"
+            : $"Windows battery report: {battery.ReportPath}";
     }
 }
 
@@ -287,6 +342,7 @@ public sealed class DriveRow
     public Brush HealthColor { get; init; } = new SolidColorBrush(Color.FromRgb(128, 139, 154));
     public string TemperatureText { get; init; } = "Unavailable";
     public string PowerOnText { get; init; } = "Unavailable";
+    public string FullDetails { get; init; } = "";
     public bool IsLimited { get; init; }
     public DriveData Data { get; init; } = new();
 
@@ -362,6 +418,7 @@ public sealed class DriveRow
         return new DriveRow
         {
             Name = title!, Details = details, Health = health, HealthDetail = healthDetail, Data = drive,
+            FullDetails = $"Model: {drive.Model ?? "Unavailable"}   •   Serial: {drive.SerialNumber ?? "Unavailable"}   •   Media: {drive.MediaType ?? "Unknown"}   •   Bus: {drive.BusType ?? "Unknown"}   •   Capacity: {drive.SizeText ?? "Unavailable"}   •   SMART: {(drive.SmartHealthPassed.HasValue ? (drive.SmartHealthPassed.Value ? "Passed" : "Warning") : drive.SmartAvailable ? "Data available" : "Unavailable")}   •   Health source: {drive.HealthPercentSource ?? "No life percentage reported"}   •   Reliability counters: {(drive.ReliabilityAvailable == true ? "Available" : "Unavailable")}",
             HealthPercent = healthPercent,
             HealthColor = new SolidColorBrush(color), IsLimited = limited,
             TemperatureText = drive.TemperatureCelsius is > 0 and < 150 ? $"{drive.TemperatureCelsius:0} \u00B0C" : "Unavailable",

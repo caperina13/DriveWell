@@ -4,9 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Release version, for example v1.0.1
+        description: Release version
         required: true
         type: string
+        default: v2.0
 
 permissions:
   contents: write
@@ -23,16 +24,24 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
-      - name: Publish self-contained Windows app
+      - name: Publish self-contained Windows x64 app
         shell: pwsh
         run: dotnet publish .\DriveWell.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false
 
-      - name: Package release
+      - name: Package Windows x64 release
         shell: pwsh
         run: Compress-Archive -Path '.\bin\Release\net8.0-windows\win-x64\publish\*' -DestinationPath '.\DriveWell-win-x64.zip' -CompressionLevel Optimal
+
+      - name: Publish self-contained Windows x86 app
+        shell: pwsh
+        run: dotnet publish .\DriveWell.csproj -c Release -r win-x86 --self-contained true -p:PublishSingleFile=false
+
+      - name: Package Windows x86 release
+        shell: pwsh
+        run: Compress-Archive -Path '.\bin\Release\net8.0-windows\win-x86\publish\*' -DestinationPath '.\DriveWell-win-x86.zip' -CompressionLevel Optimal
 
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
-        run: gh release create "${{ inputs.version }}" '.\DriveWell-win-x64.zip' --title "DriveWell ${{ inputs.version }}" --notes "Windows x64 self-contained release."
+        run: gh release create "${{ inputs.version }}" '.\DriveWell-win-x64.zip' '.\DriveWell-win-x86.zip' --title "DriveWell ${{ inputs.version }}" --notes "DriveWell 2.0 adds persistent full drive and battery details, in-app minimize/maximize/close controls, a resizable window, a visible app icon and preview, and automatic in-app update checks, downloads, SHA-256 verification, and installation. Includes self-contained Windows 10/11 x86 and x64 packages, with matching smartctl utilities. Linux, macOS, Windows 7, and other older Windows versions are not supported by this WPF/.NET 8 release."
